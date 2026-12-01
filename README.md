@@ -222,15 +222,3 @@ python -m http.server 8000 --directory web
 Then open **`http://localhost:8000`** in your browser.
 
 ---
-
-## 🌐 Deploying Live via GitHub Actions (GitHub Pages)
-
-This repository includes [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml), which automatically verifies the ML artifacts, exports `web/model_artifacts.json`, runs Phase 6 JS-vs-Python parity checks, and deploys `web/` to GitHub Pages (while internal phase walkthroughs remain safely gitignored in `docs/`).
-
-1. **Enable GitHub Actions as the Pages Source**:
-   - Open your GitHub repository → **Settings** → **Pages**.
-   - Under **Build and deployment → Source**, select **GitHub Actions** (not *Deploy from a branch*).
-2. **Trigger Deployment**:
-   - Push to `master` (or `main`), **or** go to **Actions → Build, Verify & Deploy GitHub Pages → Run workflow** (with optional `retrain_models` toggle).
-3. **Access Your Live App**:
-   - `https://abhi-shek-010.github.io/Industrial-Machine-Failure-Prediction/`
