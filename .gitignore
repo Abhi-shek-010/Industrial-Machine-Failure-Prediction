@@ -6,7 +6,7 @@ ENV/
 
 # Project-Specific Ignored Directories
 Antigravity/
-
+docs/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
