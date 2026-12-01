@@ -1,0 +1,83 @@
+{
+  "n_trials_per_model": 40,
+  "ensemble_weights": [
+    2,
+    1,
+    1
+  ],
+  "calibration_method": "sigmoid",
+  "best_params": {
+    "rf": {
+      "params": {
+        "n_estimators": 405,
+        "max_depth": 6,
+        "min_samples_split": 2,
+        "min_samples_leaf": 2,
+        "max_features": 0.8,
+        "class_weight": null
+      },
+      "oof_pr_auc": 0.9183363905019392
+    },
+    "xgb": {
+      "params": {
+        "max_depth": 4,
+        "learning_rate": 0.013141924930383176,
+        "n_estimators": 355,
+        "subsample": 0.9283945002411863,
+        "colsample_bytree": 0.7736827100360297,
+        "min_child_weight": 8,
+        "reg_lambda": 0.34406675557877453,
+        "scale_pos_weight": 2.414404240010747
+      },
+      "oof_pr_auc": 0.8841855154160031
+    },
+    "lgbm": {
+      "params": {
+        "num_leaves": 47,
+        "max_depth": 6,
+        "learning_rate": 0.016101266359054168,
+        "n_estimators": 184,
+        "subsample": 0.8591142764928608,
+        "colsample_bytree": 0.8203628419653815,
+        "min_child_samples": 12,
+        "scale_pos_weight": 1.5139950746106758
+      },
+      "oof_pr_auc": 0.9042330723788671
+    }
+  },
+  "tau_f1": 0.49,
+  "tau_f2": 0.4,
+  "oof_metrics": {
+    "pr_auc": 0.9115765165347944,
+    "at_tau_f1": {
+      "accuracy": 0.994625,
+      "precision": 1.0,
+      "recall": 0.8413284132841329,
+      "f1": 0.9138276553106213,
+      "f2": 0.8689024390243902,
+      "pr_auc": 0.9115765165347944,
+      "roc_auc": 0.9798377605978156,
+      "mcc": 0.9146986450210969
+    },
+    "at_tau_f2": {
+      "accuracy": 0.99425,
+      "precision": 0.9787234042553191,
+      "recall": 0.8487084870848709,
+      "f1": 0.9090909090909091,
+      "f2": 0.8718726307808946,
+      "pr_auc": 0.9115765165347944,
+      "roc_auc": 0.9798377605978156,
+      "mcc": 0.9085922392007167
+    },
+    "at_default_0_50": {
+      "accuracy": 0.994625,
+      "precision": 1.0,
+      "recall": 0.8413284132841329,
+      "f1": 0.9138276553106213,
+      "f2": 0.8689024390243902,
+      "pr_auc": 0.9115765165347944,
+      "roc_auc": 0.9798377605978156,
+      "mcc": 0.9146986450210969
+    }
+  }
+}
