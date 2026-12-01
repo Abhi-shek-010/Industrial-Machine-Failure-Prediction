@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT_DIR: Path = Path(__file__).resolve().parents[1]
 DATA_PATH: Path = ROOT_DIR / "Dataset" / "ai4i+2020+predictive+maintenance+dataset" / "ai4i2020.csv"
 ARTIFACTS_DIR: Path = ROOT_DIR / "artifacts"
-DOCS_DIR: Path = ROOT_DIR / "docs"
+WEB_DIR: Path = ROOT_DIR / "web"
 
 RANDOM_STATE: int = 42
 TEST_SIZE: float = 0.20

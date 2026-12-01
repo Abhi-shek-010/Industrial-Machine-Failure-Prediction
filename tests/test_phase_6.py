@@ -6,7 +6,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from src.config import ARTIFACTS_DIR, DOCS_DIR, RAW_FEATURES
+from src.config import ARTIFACTS_DIR, RAW_FEATURES, WEB_DIR
 from src.data_loader import get_stratified_splits
 from src.export_web_model import predict_js_mirror
 from src.train import FeatureNameSanitizer
@@ -21,13 +21,13 @@ WINDOW_IDS = [
 
 
 def test_web_assets_exist_and_json_under_2mb() -> None:
-    """Verify docs/ web assets exist and model_artifacts.json is valid JSON < 2 MB."""
+    """Verify web/ assets exist and model_artifacts.json is valid JSON < 2 MB."""
     for fname in ["model_artifacts.json", "index.html", "styles.css", "app.js"]:
-        path = DOCS_DIR / fname
+        path = WEB_DIR / fname
         assert path.exists(), f"Missing web asset: {path}"
         assert path.stat().st_size > 0
 
-    json_path = DOCS_DIR / "model_artifacts.json"
+    json_path = WEB_DIR / "model_artifacts.json"
     assert json_path.stat().st_size < 2 * 1024 * 1024
 
     payload = json.loads(json_path.read_text(encoding="utf-8"))
@@ -38,7 +38,7 @@ def test_web_assets_exist_and_json_under_2mb() -> None:
 
 def test_js_mirror_parity_against_python_ensemble() -> None:
     """Verify JS tree + Platt mirror matches Python ensemble on 25 samples and full X_test."""
-    payload = json.loads((DOCS_DIR / "model_artifacts.json").read_text(encoding="utf-8"))
+    payload = json.loads((WEB_DIR / "model_artifacts.json").read_text(encoding="utf-8"))
     artifact = joblib.load(ARTIFACTS_DIR / "models" / "best_failure_model.joblib")
 
     trees = payload["trees"]
@@ -79,8 +79,8 @@ def test_js_mirror_parity_against_python_ensemble() -> None:
 
 def test_five_windows_present_in_html_and_js() -> None:
     """Verify all 5 window IDs exist in index.html and are referenced in app.js."""
-    html = (DOCS_DIR / "index.html").read_text(encoding="utf-8")
-    js = (DOCS_DIR / "app.js").read_text(encoding="utf-8")
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
 
     for wid in WINDOW_IDS:
         assert f'id="{wid}"' in html, f"Missing id={wid} in index.html"

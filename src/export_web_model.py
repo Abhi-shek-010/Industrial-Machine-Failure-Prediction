@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from src.config import ARTIFACTS_DIR, DOCS_DIR, RANDOM_STATE
+from src.config import ARTIFACTS_DIR, RANDOM_STATE, WEB_DIR
 from src.data_loader import get_stratified_splits
 from src.train import FeatureNameSanitizer
 
@@ -235,7 +235,7 @@ def export_web_artifacts(
     }
 
     resolved_out = (
-        Path(output_path) if output_path else DOCS_DIR / "model_artifacts.json"
+        Path(output_path) if output_path else WEB_DIR / "model_artifacts.json"
     )
     resolved_out.parent.mkdir(parents=True, exist_ok=True)
     resolved_out.write_text(

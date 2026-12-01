@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI4I 2020 — Industrial Machine Failure Predictor</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">AI4I 2020</span>
+        <div>
+          <h1>Industrial Machine Failure Predictor</h1>
+          <div class="brand-sub" id="model-status">Loading serverless XGBoost + Platt model...</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Workspace Windows">
+        <button class="tab-btn active" data-target="win-live">Live Analysis</button>
+        <button class="tab-btn" data-target="win-batch">Batch Simulator</button>
+        <button class="tab-btn" data-target="win-history">Audit History</button>
+        <button class="tab-btn" data-target="win-performance">Model Benchmarks</button>
+        <button class="tab-btn" data-target="win-physics">Physics &amp; SHAP</button>
+      </nav>
+
+      <button class="theme-btn" id="theme-toggle" type="button">Light Mode</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- WINDOW 1: LIVE ANALYSIS & TESTING -->
+    <section id="win-live" class="window-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Sensor Telemetry Inputs</h2>
+          <div class="preset-row">
+            <button class="btn" data-preset="Normal">Preset: Normal</button>
+            <button class="btn" data-preset="HDF">Preset: HDF</button>
+            <button class="btn" data-preset="PWF">Preset: PWF</button>
+            <button class="btn" data-preset="OSF">Preset: OSF</button>
+            <button class="btn" data-preset="TWF">Preset: TWF</button>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="inp-type">Machine Quality Type</label>
+            <select id="inp-type">
+              <option value="L">L — Low (Overstrain Limit: 11,000 Nm·min)</option>
+              <option value="M" selected>M — Medium (Overstrain Limit: 12,000 Nm·min)</option>
+              <option value="H">H — High (Overstrain Limit: 13,000 Nm·min)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Air temperature [K]</span>
+              <span class="val" id="val-air">300.0 K</span>
+            </div>
+            <input type="range" id="inp-air" min="295" max="305" step="0.1" value="300.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Process temperature [K]</span>
+              <span class="val" id="val-proc">310.0 K</span>
+            </div>
+            <input type="range" id="inp-proc" min="305" max="315" step="0.1" value="310.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Rotational speed [rpm]</span>
+              <span class="val" id="val-speed">1500 rpm</span>
+            </div>
+            <input type="range" id="inp-speed" min="1150" max="2900" step="1" value="1500" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Torque [Nm]</span>
+              <span class="val" id="val-torque">40.0 Nm</span>
+            </div>
+            <input type="range" id="inp-torque" min="3.5" max="77.0" step="0.1" value="40.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Tool wear [min]</span>
+              <span class="val" id="val-wear">100 min</span>
+            </div>
+            <input type="range" id="inp-wear" min="0" max="260" step="1" value="100" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Decision Threshold Mode</span>
+              <span class="val" id="val-tau">0.49</span>
+            </div>
+            <div class="preset-row">
+              <button class="btn btn-primary" id="btn-tau-f1" type="button">Balanced τ_F1</button>
+              <button class="btn" id="btn-tau-f2" type="button">High-Recall τ_F2</button>
+            </div>
+            <input type="range" id="inp-tau" min="0.10" max="0.90" step="0.01" value="0.49" />
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>
+              Calibrated Failure Probability
+              <span id="live-badge" class="badge badge-healthy">HEALTHY</span>
+            </h2>
+            <div class="prob-display">
+              <span class="prob-number" id="live-prob">0.0%</span>
+              <span class="brand-sub" id="live-threshold-info">Threshold: 0.49</span>
+            </div>
+            <div class="prob-bar-track">
+              <div class="prob-bar-fill" id="live-prob-bar"></div>
+            </div>
+
+            <h3>Derived Domain-Physics Telemetry</h3>
+            <div class="physics-grid" id="live-physics-grid"></div>
+          </div>
+
+          <div class="card">
+            <h2>Maintenance Action &amp; Root-Cause Advisory</h2>
+            <div class="action-box" id="live-recommendation">
+              Operating within nominal thermal, power, and overstrain envelopes.
+            </div>
+            <div style="margin-top: 0.85rem; display: flex; gap: 0.5rem;">
+              <input type="text" id="live-note" placeholder="Optional operator note for audit log..." />
+              <button class="btn btn-primary" id="btn-save-log" type="button" style="white-space: nowrap;">Save Run</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Local Feature Deviation Attributions (Z-Score)</h2>
+            <div class="chart-box" style="height: 230px;">
+              <canvas id="chart-local-attr"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINDOW 2: BATCH SIMULATOR & CSV UPLOAD -->
+    <section id="win-batch" class="window-panel">
+      <div class="card">
+        <h2>Batch Simulator &amp; CSV Inference</h2>
+        <div class="preset-row" style="align-items: center;">
+          <button class="btn btn-primary" id="btn-run-25" type="button">Run 25-Sample Holdout Batch</button>
+          <label class="btn" for="csv-upload" style="cursor: pointer;">Upload Telemetry CSV</label>
+          <input type="file" id="csv-upload" accept=".csv" style="display: none;" />
+          <button class="btn" id="btn-export-batch-csv" type="button">Export Batch CSV</button>
+          <select id="batch-filter" style="width: auto;">
+            <option value="ALL">Filter: All Statuses</option>
+            <option value="CRITICAL FAILURE">CRITICAL FAILURE</option>
+            <option value="WEAR ADVISORY">WEAR ADVISORY</option>
+            <option value="HEALTHY">HEALTHY</option>
+          </select>
+        </div>
+
+        <div class="grid-4" id="batch-kpis" style="margin-bottom: 1rem;"></div>
+        <div class="table-wrap">
+          <table id="batch-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Temp Diff [K]</th>
+                <th>Power [W]</th>
+                <th>Strain Ratio</th>
+                <th>Wear [min]</th>
+                <th>Prob</th>
+                <th>Prediction</th>
+                <th>True Subtype</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINDOW 3: RECORDS & AUDIT HISTORY -->
+    <section id="win-history" class="window-panel">
+      <div class="card">
+        <h2>Records &amp; Audit History (localStorage)</h2>
+        <div class="preset-row" style="align-items: center;">
+          <select id="history-filter" style="width: auto;">
+            <option value="ALL">Filter: All Statuses</option>
+            <option value="CRITICAL FAILURE">CRITICAL FAILURE</option>
+            <option value="WEAR ADVISORY">WEAR ADVISORY</option>
+            <option value="HEALTHY">HEALTHY</option>
+          </select>
+          <button class="btn" id="btn-export-hist-csv" type="button">Export CSV</button>
+          <button class="btn" id="btn-export-hist-json" type="button">Export JSON</button>
+          <button class="btn btn-danger" id="btn-clear-hist" type="button">Clear Log</button>
+        </div>
+        <div class="table-wrap">
+          <table id="history-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Type</th>
+                <th>Speed / Torque / Wear</th>
+                <th>Power [W]</th>
+                <th>Strain</th>
+                <th>Prob</th>
+                <th>Threshold</th>
+                <th>Status</th>
+                <th>Operator Note</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINDOW 4: MODEL PERFORMANCE & BENCHMARKS -->
+    <section id="win-performance" class="window-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Holdout Model Comparison (n = 2,000)</h2>
+          <div class="chart-box">
+            <canvas id="chart-model-comp"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <h2>
+            Interactive Confusion Matrix
+            <select id="cm-model-select" style="width: auto; font-size: 0.8rem;"></select>
+          </h2>
+          <div class="cm-grid" id="cm-display"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Precision-Recall Curves (Holdout)</h2>
+          <div class="chart-box">
+            <canvas id="chart-pr-curve"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <h2>ROC Curves (Holdout)</h2>
+          <div class="chart-box">
+            <canvas id="chart-roc-curve"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Holdout Ablation &amp; Benchmark Table</h2>
+        <div class="table-wrap">
+          <table id="perf-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Threshold</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1</th>
+                <th>F2</th>
+                <th>PR-AUC</th>
+                <th>ROC-AUC</th>
+                <th>MCC</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINDOW 5: PHYSICS ENVELOPES & SHAP -->
+    <section id="win-physics" class="window-panel">
+      <div class="card">
+        <h2>Global SHAP Feature Attribution (% Share, Holdout XGBoost)</h2>
+        <div class="chart-box" style="height: 320px;">
+          <canvas id="chart-shap-global"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Power Envelope: Torque vs. Speed (3500 W &amp; 9000 W)</h2>
+          <div class="chart-box">
+            <canvas id="chart-pwf-env"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Overstrain Envelope: Torque vs. Tool Wear (L / M / H)</h2>
+          <div class="chart-box">
+            <canvas id="chart-osf-env"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

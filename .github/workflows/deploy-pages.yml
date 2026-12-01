@@ -1,0 +1,105 @@
+name: Build, Verify & Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+    inputs:
+      retrain_models:
+        description: "Re-run full training, Optuna tuning, and evaluation pipeline before export"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    name: Build Model Artifacts & Verify Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Re-run full ML pipeline (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.retrain_models }}
+        run: |
+          python -m src.train
+          python -m src.tune
+          python -m src.evaluate
+
+      - name: Run ML pipeline verification tests (Phases 1, 2, 4, 5)
+        run: |
+          python -m pytest tests/test_phase_1.py tests/test_phase_2.py tests/test_phase_4.py tests/test_phase_5.py -v
+
+      - name: Run Phase 3 CV benchmark test (on full retrain)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.retrain_models }}
+        run: |
+          python -m pytest tests/test_phase_3.py -v
+
+      - name: Export serverless web model artifacts
+        run: |
+          python -m src.export_web_model
+
+      - name: Verify tracked web frontend assets exist in web/
+        run: |
+          missing=0
+          for f in web/index.html web/styles.css web/app.js web/model_artifacts.json; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required web asset '$f'. Ensure 'web/' static frontend files (index.html, styles.css, app.js) are committed to the repository."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Run Phase 6 web parity & UI structure tests
+        run: |
+          python -m pytest tests/test_phase_6.py -v
+
+      - name: Disable Jekyll processing for GitHub Pages
+        run: touch web/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build-and-verify
+    if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
